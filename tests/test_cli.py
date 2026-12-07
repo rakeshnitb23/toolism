@@ -103,6 +103,26 @@ def test_measure_table(runner: CliRunner) -> None:
     assert result.stderr == ""
 
 
+@pytest.mark.parametrize("empty", [[], {"tools": []}], ids=["list", "object"])
+def test_measure_with_no_tools_says_so(runner: CliRunner, tmp_path: Path, empty: Any) -> None:
+    path = tmp_path / "empty.json"
+    path.write_text(json.dumps(empty), encoding="utf-8")
+    result = invoke(runner, "measure", path)
+    assert result.exit_code == 0, result.output
+    assert "No tools found in this input." in result.stdout
+    assert "Tool definition tokens" not in result.stdout  # no empty table
+    assert "0 tokens across 0 tools" not in result.stdout
+
+    md = invoke(runner, "measure", path, "-f", "markdown")
+    assert md.exit_code == 0, md.output
+    assert "No tools found in this input." in md.stdout
+    assert "| Tool |" not in md.stdout
+
+    data = json.loads(invoke(runner, "measure", path, "-f", "json").stdout)
+    assert data["tool_count"] == 0
+    assert data["tools"] == []
+
+
 def test_measure_json_and_tokenizer_flag(runner: CliRunner) -> None:
     result = invoke(runner, "measure", MCP_TOOLS, "-f", "json", "-t", "heuristic")
     data = json.loads(result.stdout)
@@ -276,6 +296,18 @@ def test_slim_separates_json_and_report(runner: CliRunner, bloated: Path) -> Non
     assert schema["properties"]["body"]["type"] == ["string", "null"]
     assert "Slimmed 2 tools" in result.stderr
     assert "SL001" in result.stderr
+
+
+@pytest.mark.parametrize("empty", [[], {"tools": []}], ids=["list", "object"])
+def test_slim_with_no_tools_says_so(runner: CliRunner, tmp_path: Path, empty: Any) -> None:
+    path = tmp_path / "empty.json"
+    path.write_text(json.dumps(empty), encoding="utf-8")
+    result = invoke(runner, "slim", path)
+    assert result.exit_code == 0, result.output
+    out = json.loads(result.stdout)  # a bare list input slim to a bare list
+    assert (out["tools"] if isinstance(out, dict) else out) == []
+    assert "No tools found in this input." in result.stderr
+    assert "Slimmed 0 tools" not in result.stderr
 
 
 def test_slim_output_file_compact_and_quiet(

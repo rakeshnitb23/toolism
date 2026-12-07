@@ -11,6 +11,7 @@ from toolism.measurement import SourceCount, TokenReport, ToolCount, measure, me
 from toolism.models import ToolDef
 from toolism.pipeline import Rollback, slim
 from toolism.report import (
+    NO_TOOLS_NOTE,
     REPORT_VERSION,
     render_slim_report,
     render_sources_report,
@@ -63,7 +64,25 @@ def test_measure_counts_function_tools() -> None:
 def test_empty_measure() -> None:
     report = measure(parse([]), H)
     assert (report.total, report.tool_count, report.average) == (0, 0, 0.0)
-    assert "0 tokens across 0 tools" in render_token_report(report)
+    assert NO_TOOLS_NOTE in render_token_report(report)
+
+
+@pytest.mark.parametrize("fmt", ["table", "markdown"])
+def test_empty_measure_says_no_tools_instead_of_an_empty_table(fmt: str) -> None:
+    report = measure(parse([]), H)
+    rendered = render_token_report(report, fmt)  # type: ignore[arg-type]
+    assert NO_TOOLS_NOTE in rendered
+    assert "0 tokens across 0 tools" not in rendered
+    assert "Tool definition tokens" not in rendered  # no empty table title
+    assert "| Tool |" not in rendered
+
+
+def test_empty_measure_json_stays_a_valid_report() -> None:
+    report = measure(parse([]), H)
+    data = json.loads(render_token_report(report, "json"))
+    assert data["kind"] == "measure"
+    assert data["tool_count"] == 0
+    assert data["tools"] == []
 
 
 def test_token_report_dict_and_json() -> None:
@@ -181,6 +200,22 @@ def test_slim_report_with_no_changes() -> None:
     assert "Savings by rule" not in text
     md = render_slim_report(report, "markdown")
     assert "| Rule |" not in md
+
+
+def test_slim_report_with_no_tools_says_no_tools() -> None:
+    report = slim(parse([]), tokenizer=H).report
+    assert report.tool_count == 0
+    text = render_slim_report(report, "table")
+    assert NO_TOOLS_NOTE in text
+    assert "Slimmed 0 tools" not in text
+    assert "Savings by rule" not in text
+    md = render_slim_report(report, "markdown")
+    assert md.startswith("### toolism — slim report")
+    assert NO_TOOLS_NOTE in md
+    assert "| Rule |" not in md
+    data = json.loads(render_slim_report(report, "json"))
+    assert data["kind"] == "slim"
+    assert data["tool_count"] == 0
 
 
 def test_docs_rules_md_is_up_to_date() -> None:

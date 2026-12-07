@@ -31,6 +31,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `toolism measure` and `toolism slim` print `No tools found in this input.` instead of an
+  empty table when the input has no tools (`[]` or `{"tools": []}`), with warnings and
+  provider built-in notes kept; JSON output and the exit code stay unchanged (#50).
 - Batch persistent Anthropic count-cache writes during `measure` and `slim`, with periodic
   checkpoints and a final flush, while preserving immediate writes for standalone tokenizer
   calls. A crash can lose recent updates since the last checkpoint; published snapshots remain

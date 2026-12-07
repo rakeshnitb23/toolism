@@ -38,6 +38,7 @@ __all__ = [
 REPORT_VERSION = 1
 TOP_N = 25
 Format = Literal["table", "json", "markdown"]
+NO_TOOLS_NOTE = "No tools found in this input."
 
 
 def _n(value: int) -> str:
@@ -78,6 +79,17 @@ def _md_table(headers: Sequence[str], rows: Sequence[Sequence[str]], align: str)
     return "\n".join(lines)
 
 
+def _render_no_tools(
+    fmt: Format, title: str, notes: Sequence[str], *, width: int, color: bool
+) -> str:
+    """Say that no tools were found instead of rendering an empty table."""
+    if fmt == "markdown":
+        parts = [f"### toolism — {title}", "", NO_TOOLS_NOTE]
+        parts += ["", *notes] if notes else []
+        return "\n".join(parts).rstrip() + "\n"
+    return _console_render([Text(NO_TOOLS_NOTE), *map(Text, notes)], width, color)
+
+
 # ------------------------------------------------------------------- measure
 
 
@@ -99,6 +111,14 @@ def _cost(total: int, price: float) -> dict[str, float]:
         "usd_per_million_input_tokens": price,
         "usd_per_1000_requests": per_1000,
     }
+
+
+def _price_note(total: int, price: float) -> str:
+    cost = _cost(total, price)
+    return (
+        f"At {_usd(price)} per million input tokens: "
+        f"{_usd(cost['usd_per_1000_requests'])} per 1,000 requests"
+    )
 
 
 def token_report_to_dict(report: TokenReport, *, price: float | None = None) -> dict[str, Any]:
@@ -135,6 +155,13 @@ def render_token_report(
             json.dumps(token_report_to_dict(report, price=price), indent=2, ensure_ascii=False)
             + "\n"
         )
+    if not report.tools:  # an empty table says nothing; say it plainly instead
+        notes = [f"Warning: {w}" for w in report.warnings]
+        if report.uncounted:
+            notes.append(f"Not counted (provider built-ins): {', '.join(report.uncounted)}")
+        if price is not None:
+            notes.append(_price_note(report.total, price))
+        return _render_no_tools(fmt, "tool definition tokens", notes, width=width, color=color)
     ranked = sorted(report.tools, key=lambda t: (-t.tokens, t.name))
     shown, hidden = ranked[:TOP_N], ranked[TOP_N:]
     summary = (
@@ -148,11 +175,7 @@ def render_token_report(
         notes.append(f"Not counted (provider built-ins): {', '.join(report.uncounted)}")
 
     if price is not None:
-        cost = _cost(report.total, price)
-        notes.append(
-            f"At {_usd(price)} per million input tokens: "
-            f"{_usd(cost['usd_per_1000_requests'])} per 1,000 requests"
-        )
+        notes.append(_price_note(report.total, price))
 
     if fmt == "markdown":
         rows = [
@@ -319,14 +342,6 @@ def render_slim_report(
             json.dumps(slim_report_to_dict(report), indent=2, ensure_ascii=False, default=str)
             + "\n"
         )
-    headline = (
-        f"Slimmed {report.tool_count} tools: {_n(report.before)} → {_n(report.after)} tokens "
-        f"({_signed(report.saved)}, −{report.saved_pct:.1f}%) — "
-        f"{_tokenizer_note(report.tokenizer, report.approximate)}, level {report.level}"
-    )
-    rules = [r for r in report.rules if r.tokens_saved or r.tools_changed]
-    changed = sorted((t for t in report.tools if t.saved), key=lambda t: (-t.saved, t.name))
-    shown = changed[:TOP_N]
     notes = [f"Warning: {w}" for w in report.warnings]
     verification = _verification_summary(report)
     if verification:
@@ -335,6 +350,16 @@ def render_slim_report(
         notes.append(f"Not counted (provider built-ins): {', '.join(report.uncounted)}")
     if report.attribution_tokenizer != report.tokenizer:
         notes.append(f"Per-rule savings estimated with {report.attribution_tokenizer}.")
+    if not report.tools:  # nothing was slimmed; say it plainly instead of an empty report
+        return _render_no_tools(fmt, "slim report", notes, width=width, color=color)
+    headline = (
+        f"Slimmed {report.tool_count} tools: {_n(report.before)} → {_n(report.after)} tokens "
+        f"({_signed(report.saved)}, −{report.saved_pct:.1f}%) — "
+        f"{_tokenizer_note(report.tokenizer, report.approximate)}, level {report.level}"
+    )
+    rules = [r for r in report.rules if r.tokens_saved or r.tools_changed]
+    changed = sorted((t for t in report.tools if t.saved), key=lambda t: (-t.saved, t.name))
+    shown = changed[:TOP_N]
 
     if fmt == "markdown":
         parts = ["### toolism — slim report", "", headline, ""]
