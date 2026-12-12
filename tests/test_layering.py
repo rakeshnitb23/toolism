@@ -17,6 +17,7 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "toolism"
 ALLOWED: dict[str, set[str]] = {
     "__about__": set(),
     "errors": set(),
+    "config": {"errors"},
     "models": {"errors"},
     "schema": {"errors"},
     "formats": {"errors", "models"},

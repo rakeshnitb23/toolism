@@ -2438,6 +2438,7 @@ source = { editable = "." }
 dependencies = [
     { name = "rich" },
     { name = "tiktoken" },
+    { name = "tomli", marker = "python_full_version < '3.11'" },
     { name = "typer" },
 ]
 
@@ -2475,6 +2476,7 @@ dev = [
     { name = "pytest-cov" },
     { name = "pytest-github-actions-annotate-failures" },
     { name = "ruff" },
+    { name = "tomli" },
     { name = "toolism", extra = ["all"] },
 ]
 
@@ -2494,6 +2496,7 @@ requires-dist = [
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.2" },
     { name = "rich", specifier = ">=13" },
     { name = "tiktoken", specifier = ">=0.7" },
+    { name = "tomli", marker = "python_full_version < '3.11'", specifier = ">=2" },
     { name = "typer", specifier = ">=0.12" },
 ]
 provides-extras = ["all", "anthropic", "gemini", "mcp", "verify"]
@@ -2506,6 +2509,7 @@ dev = [
     { name = "pytest-cov", specifier = ">=5" },
     { name = "pytest-github-actions-annotate-failures", specifier = ">=0.2" },
     { name = "ruff", specifier = ">=0.6" },
+    { name = "tomli", specifier = ">=2" },
     { name = "toolism", extras = ["all"] },
 ]
 

@@ -246,6 +246,37 @@ Every rule is documented, with its exact conditions, in [docs/rules.md](https://
 OpenAI `strict: true` tools are respected: anything strict mode requires (`required` listing every
 property, `additionalProperties: false`) is left alone.
 
+## Project defaults
+
+To share CLI settings across local runs and CI, put this table in `pyproject.toml` and run
+toolism from that directory. The CLI reads only the working directory's file, even when
+the input lives elsewhere or comes from stdin. It never searches parent directories.
+
+```toml
+[tool.toolism]
+level = "annotations"
+enable = ["SL007"]
+disable = ["SL103"]
+option = ["SL101.max_chars=200"]
+tokenizer = "heuristic"
+```
+
+- `slim` and `diff` use the same rule settings. All occurrences of a flag together replace
+  its configured list.
+  For example, `--enable SL103` replaces the configured `enable` list and overrides the
+  file's `disable` for that rule. `--level safe` overrides `annotations` and leaves out
+  options for rules it turns off.
+- For `measure`, `slim` and `check`, `--tokenizer` wins over the file. The file wins over
+  `TOOLISM_TOKENIZER`, which defaults to `tiktoken:o200k_base`. The GitHub Action passes
+  its `tokenizer` input as a flag, including its default.
+
+All five settings are optional. Malformed TOML, unknown keys and wrong types give exit
+code 2. Without the file or table, the usual defaults apply. The Python API ignores this table.
+
+Check the file before running in an unfamiliar project. Anthropic and Gemini tokenizers
+send tool definitions to the provider using your credentials. Use `-t heuristic` to count
+locally without a download.
+
 ## Python API
 
 ```python
@@ -387,7 +418,7 @@ the tokenizer and say whether the count is approximate. Set a default with `TOOL
 
 | Variable | Read in | What it does | When unset |
 | --- | --- | --- | --- |
-| `TOOLISM_TOKENIZER` | `tokenizers/__init__.py` | Default tokenizer when `-t`/`--tokenizer` isn't given (same forms as `-t`) | `tiktoken:o200k_base` |
+| `TOOLISM_TOKENIZER` | `tokenizers/__init__.py` | Default tokenizer when neither a flag nor the project sets one (same forms as `-t`) | `tiktoken:o200k_base` |
 | `TOOLISM_CACHE_DIR` | `tokenizers/anthropic_tokenizer.py` | Opt-in directory for bounded persistent Anthropic count snapshots | Persistence disabled (also when empty) |
 | `TOOLISM_DEBUG` | `cli.py`, `loaders/mcp.py` | Any non-empty value shows the full traceback instead of a one-line `error:`, and passes an `--mcp` or `--mcp-config` server's stderr through to yours | One-line errors; the server's stderr is captured and hidden |
 | `NO_COLOR` | `cli.py` | If set (to any value), terminal output is not coloured | Coloured when writing to a terminal |

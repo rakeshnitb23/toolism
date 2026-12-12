@@ -76,6 +76,7 @@ Layers may only import downward. CI enforces this with an import-linter-style te
 
 ```
 cli, action            (top: user-facing)
+config                 (CLI defaults, depends only on errors)
 check, measure, pipeline, verify
 rules                  (depends on schema utils, models, tokenizers only via ctx)
 schema utils, tokenizers, formats, loaders
@@ -100,7 +101,7 @@ models, errors         (bottom: no internal deps)
 | C8 | Verify | `verify.py` | Bidirectional property-based equivalence; deterministic; reports `equivalent / counterexample / skipped` |
 | C9 | Measure & report | `measure.py`, `report.py` | `TokenReport`, `SourcesReport`, `SlimReport`; renderers: rich table, JSON (versioned), Markdown |
 | C10 | Check | `check.py` | Baseline file, budgets, comparison → `CheckResult`, exit codes |
-| C11 | CLI | `cli.py` | `toolism measure / slim / diff / check / rules` |
+| C11 | CLI | `cli.py`, `config.py` | Commands and project defaults from `[tool.toolism]` |
 | C12 | MCP loader | `loaders/mcp.py`, `loaders/mcp_config.py` | Connect to an MCP server over stdio or streamable HTTP and page through `tools/list` (extra: `mcp`); read an MCP client config's `mcpServers` and load each server |
 | C13 | GitHub Action & CI | `action.yml`, `.github/workflows/*` | Composite Action wrapping `toolism check`; CI matrix; release via PyPI trusted publishing |
 | C14 | Benchmark | `bench/` | Snapshots of public MCP servers + Pydantic-style schemas; results across tokenizers |
@@ -206,6 +207,14 @@ toolism diff    [SOURCE] [--level safe|annotations] [--enable ID]... [--disable 
 `measure`, `slim`, `diff` and `check` take `--mcp COMMAND` and `--mcp-timeout SECONDS` in place of
 `SOURCE`; `measure`, `slim` and `check` also take `--mcp-url URL`. `toolism --help` and `toolism <command> --help` are the authoritative reference.
 
+`config.py` reads `[tool.toolism]` from the working directory's `pyproject.toml` once per
+`measure`, `slim`, `diff` or `check` invocation. A missing file or table gives empty defaults.
+The CLI checks keys and types before loading input. It applies explicit flags over the file
+and passes the result to the existing rule and tokenizer code. Only `slim` and `diff` use
+rule defaults. `diff` always counts locally. Without a flag or file tokenizer, the other
+three commands leave resolution to `get_tokenizer` (`TOOLISM_TOKENIZER`, then `tiktoken:o200k_base`).
+The library never reads project settings.
+
 `doctor` reports Python, OS, toolism and installed dependency versions, plus whether
 `ANTHROPIC_API_KEY` is set. It uses local package metadata without importing optional SDKs,
 making network requests or printing credentials. Missing extras are diagnostic information,
@@ -225,6 +234,7 @@ not an error.
 ## 11. Packaging
 
 - Python ≥ 3.10. `src/` layout. hatchling. `py.typed`.
+- Project settings use `tomllib` on Python 3.11+ and the `tomli` backport on 3.10.
 - Core dependencies: `typer` (brings `click`, `rich`), `tiktoken`. No Pydantic in core: models are frozen dataclasses, to keep the library light for embedding.
 - Extras:
   - `verify` → `hypothesis`, `hypothesis-jsonschema`, `jsonschema`
@@ -259,7 +269,10 @@ See [ARCHITECTURE_REVIEW.md](ARCHITECTURE_REVIEW.md) for the reasoning behind ea
 
 ## 14. Security and privacy
 
-- toolism makes **no network calls** of its own, except when the user picks `anthropic:*` (sends definitions to Anthropic), `--mcp-url` (initializes and lists tools at the supplied endpoint), or `--mcp` (runs a local command they supplied, which may itself use the network, e.g. `npx`).
+- A tokenizer selected by flag, project or environment can send tool definitions to Anthropic
+  (`anthropic:*`) or Google (`gemini:*`). Review project defaults in untrusted checkouts.
+  `--mcp-url` contacts the supplied endpoint. Commands run by `--mcp` or `--mcp-config` may
+  also use the network.
 - The default `tiktoken:*` tokenizers download their vocabulary file once, on first use, and cache it (`TIKTOKEN_CACHE_DIR`). Tool definitions never leave the machine. Fully offline: `-t heuristic`.
 - `bench/servers.toml` runs commands. It's a developer tool, never read by the library or CLI.
 

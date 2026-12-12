@@ -91,6 +91,114 @@ def test_python_dash_m() -> None:
     assert out.stdout.strip() == f"toolism {__version__}"
 
 
+# ------------------------------------------------------------ project defaults
+
+
+@pytest.fixture
+def pyproject(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.chdir(tmp_path)
+    return tmp_path / "pyproject.toml"
+
+
+@pytest.mark.parametrize("command", ["slim", "diff"])
+def test_project_rules_and_overrides(
+    runner: CliRunner, pyproject: Path, bloated: Path, command: str
+) -> None:
+    flags = ("-l", "annotations", "-d", "SL102", "-d", "SL103", "--option", "SL101.max_chars=40")
+    expected = invoke(runner, command, bloated, *flags)
+    override = invoke(runner, command, bloated, "-e", "drop-examples", "-d", "SL103")
+    pyproject.write_text(
+        '[tool.toolism]\nlevel = "annotations"\ndisable = ["SL102", "SL103"]\n'
+        'option = ["SL101.max_chars=40"]\n',
+        encoding="utf-8",
+    )
+    configured = invoke(runner, command, bloated)
+    assert configured.exit_code == expected.exit_code == 0
+    assert configured.stdout == expected.stdout
+    # Explicit safe removes SL101 and its option. The alias beats the file's SL102.
+    result = invoke(runner, command, bloated, "--level", "safe", "-e", "drop-examples")
+    assert result.exit_code == override.exit_code == 0
+    assert result.stdout == override.stdout
+
+
+def test_project_repeatable_flags(runner: CliRunner, pyproject: Path, bloated: Path) -> None:
+    pyproject.write_text(
+        '[tool.toolism]\nenable = ["SL101", "SL102"]\noption = ["SL101.max_chars=100"]\n',
+        encoding="utf-8",
+    )
+    result = invoke(runner, "slim", bloated, "--option", "SL101.max_chars=40", "-d", "SL102")
+    assert result.exit_code == 0, result.output
+    body = json.loads(result.stdout)["tools"][0]["inputSchema"]["properties"]["body"]
+    assert len(body["description"]) <= 40
+    assert "examples" in body
+
+
+def test_project_replaced_list_is_ignored(
+    runner: CliRunner, pyproject: Path, bloated: Path
+) -> None:
+    pyproject.write_text(
+        '[tool.toolism]\nenable = ["SL999"]\noption = ["SL101.max_chars=40"]\n',
+        encoding="utf-8",
+    )
+    result = invoke(runner, "slim", bloated, "-e", "SL101", "-e", "SL102")
+    assert result.exit_code == 0, result.output
+    body = json.loads(result.stdout)["tools"][0]["inputSchema"]["properties"]["body"]
+    assert len(body["description"]) <= 40
+    assert "examples" not in body
+
+
+@pytest.mark.parametrize("args", [("measure",), ("slim",), ("check", "--max-total", "10000")])
+def test_project_tokenizer_precedence(
+    runner: CliRunner, pyproject: Path, monkeypatch: pytest.MonkeyPatch, args: tuple[str, ...]
+) -> None:
+    command, *flags = args
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("TOOLISM_TOKENIZER", "unknown")
+    pyproject.write_text('[tool.toolism]\ntokenizer = "heuristic"\n', encoding="utf-8")
+    assert invoke(runner, command, MCP_TOOLS, *flags).exit_code == 0
+    pyproject.write_text('[tool.toolism]\ntokenizer = "anthropic:example"\n', encoding="utf-8")
+    assert invoke(runner, command, MCP_TOOLS, *flags, "-t", "heuristic").exit_code == 0
+
+
+def test_project_discovery(
+    runner: CliRunner, pyproject: Path, bloated: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pyproject.write_text("[tool.toolism]\nunknown = true\n", encoding="utf-8")
+    child = pyproject.parent / "child"
+    child.mkdir()
+    monkeypatch.chdir(child)
+    # Neither the parent nor the input's directory supplies defaults.
+    result = invoke(runner, "measure", bloated)
+    assert result.exit_code == 0
+    (child / "pyproject.toml").write_text("[tool.other]\nlevel = 1\n", encoding="utf-8")
+    assert invoke(runner, "measure", bloated).stdout == result.stdout
+
+
+@pytest.mark.parametrize(
+    ("contents", "message"),
+    [
+        ("[tool.toolism", "cannot read"),
+        ("tool.toolism = 3", "must be a table"),
+        ("tool.toolism.levels = 1", "unknown key 'levels'"),
+        ('tool.toolism.level = "validation"', "level"),
+        ('tool.toolism.tokenizer = " "', "tokenizer"),
+        ('tool.toolism.enable = "SL001"', "enable"),
+        ('tool.toolism.disable = ["SL001", 2]', "disable"),
+        ("tool.toolism.option = [{}]", "option"),
+    ],
+)
+def test_bad_project_settings(
+    runner: CliRunner, pyproject: Path, contents: str, message: str
+) -> None:
+    pyproject.write_text(contents, encoding="utf-8")
+    result = invoke(runner, "slim", "missing.json")
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "pyproject.toml" in result.stderr
+    assert message in result.stderr
+    assert "internal error" not in result.stderr
+
+
 # ------------------------------------------------------------------- measure
 
 
