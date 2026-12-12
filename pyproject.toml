@@ -32,6 +32,7 @@ dependencies = [
   "typer>=0.12",
   "rich>=13",
   "tiktoken>=0.7",
+  "tomli>=2; python_version < '3.11'",
 ]
 
 [project.optional-dependencies]
@@ -58,6 +59,7 @@ dev = [
   "pytest-github-actions-annotate-failures>=0.2",
   "ruff>=0.6",
   "mypy>=1.11",
+  "tomli>=2",  # mypy targets 3.10 even when run on newer Python
   "pydantic>=2.7",
 ]
 

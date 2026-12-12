@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- CLI defaults for `level`, `enable`, `disable`, `option` and `tokenizer` in the working
+  directory's `pyproject.toml` under `[tool.toolism]`. Explicit flags take precedence (#144).
 - Streamable-HTTP MCP loading with `--mcp-url URL` on `measure`, `slim` and `check`,
   plus `load_mcp_http` and its async variant. Includes bounded pagination, the shared
   MCP timeout and connection-error hints; live and file inputs are mutually exclusive.

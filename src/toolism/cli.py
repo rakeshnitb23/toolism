@@ -20,6 +20,7 @@ from typing import Annotated, Any, NoReturn, TypeVar
 import typer
 
 from toolism.__about__ import __version__
+from toolism.config import Config, Level, read_config
 from toolism.errors import LoaderError, TokenizerUnavailable, ToolismError
 from toolism.models import ToolSet
 
@@ -37,11 +38,6 @@ class OutputFormat(str, Enum):
     table = "table"
     json = "json"
     markdown = "markdown"
-
-
-class Level(str, Enum):
-    safe = "safe"
-    annotations = "annotations"
 
 
 app = typer.Typer(
@@ -175,6 +171,38 @@ def _split(values: list[str] | None) -> list[str]:
     return [part.strip() for value in values or [] for part in value.split(",") if part.strip()]
 
 
+def _rule_settings(
+    config: Config,
+    level: Level | None,
+    enable: list[str] | None,
+    disable: list[str] | None,
+    option: list[str] | None,
+) -> tuple[Level, list[str], list[str], dict[str, dict[str, str]]]:
+    """Resolve the same project defaults for slim and diff."""
+    from toolism.pipeline import select_rules
+    from toolism.rules import get_rule, parse_option_assignment
+
+    chosen_level = level or config.level
+    enabled = _split(enable or config.enable)
+    disabled = _split(disable or config.disable)
+    if enable and not disable and disabled:
+        # The pipeline applies disables last. A file default must not undo an explicit -e.
+        forced = {get_rule(key).id for key in enabled}
+        disabled = [key for key in disabled if get_rule(key).id not in forced]
+
+    active: set[str] | None = None
+    if config.option and not option and (level or enable or disable):
+        # Don't carry over options for rules the command line turned off.
+        active = {rule.id for rule in select_rules(chosen_level.value, enabled, disabled)}
+    options: dict[str, dict[str, str]] = {}
+    for assignment in option or config.option or []:
+        rule_key, key, value = parse_option_assignment(assignment)
+        if active is not None and get_rule(rule_key).id not in active:
+            continue
+        options.setdefault(rule_key, {})[key] = value
+    return chosen_level, enabled, disabled, options
+
+
 def _version_callback(value: bool) -> None:
     if value:
         typer.echo(f"toolism {__version__}")
@@ -219,8 +247,8 @@ TokenizerOpt = Annotated[
         "-t",
         metavar="NAME",
         help=(
-            "heuristic, tiktoken:<encoding> or anthropic:<model>. "
-            "Default: $TOOLISM_TOKENIZER, else tiktoken:o200k_base."
+            "heuristic, tiktoken:<encoding>, anthropic:<model> or gemini:<model>. "
+            "Default: pyproject.toml, then $TOOLISM_TOKENIZER, then tiktoken:o200k_base."
         ),
         show_default=False,
     ),
@@ -310,6 +338,9 @@ def measure(
     ] = None,
 ) -> None:
     """Count the tokens each tool definition costs."""
+    config = read_config()
+    if tokenizer is None:
+        tokenizer = config.tokenizer
     width, color = _style(sys.stdout) if output is None else (DEFAULT_WIDTH, False)
     if mcp_config is not None:
         if source is not None or mcp is not None or mcp_url is not None:
@@ -373,16 +404,17 @@ def slim(
         ),
     ] = None,
     level: Annotated[
-        Level,
+        Level | None,
         typer.Option(
             "--level",
             "-l",
+            show_default="safe",
             help=(
                 "safe: same valid calls, only redundant text removed. "
                 "annotations: also drop examples and long text."
             ),
         ),
-    ] = Level.safe,
+    ] = None,
     enable: Annotated[
         list[str] | None,
         typer.Option(
@@ -436,23 +468,20 @@ def slim(
     from toolism.io import dumps
     from toolism.pipeline import slim as slim_toolset
     from toolism.report import render_slim_report
-    from toolism.rules import parse_option_assignment
 
     if fail_on_rollback and not verify:
         raise UsageProblem("--fail-on-rollback needs --verify")
-    options: dict[str, dict[str, str]] = {}
-    for assignment in option or []:
-        rule_key, key, value = parse_option_assignment(assignment)
-        options.setdefault(rule_key, {})[key] = value
+    config = read_config()
+    level, enabled, disabled, options = _rule_settings(config, level, enable, disable, option)
 
     toolset = _load(source, mcp, mcp_timeout, mcp_url=mcp_url)
     result = slim_toolset(
         toolset,
         level=level.value,
-        enable=_split(enable),
-        disable=_split(disable),
+        enable=enabled,
+        disable=disabled,
         options=options,
-        tokenizer=tokenizer,
+        tokenizer=tokenizer if tokenizer is not None else config.tokenizer,
         verify=verify,
         verify_examples=verify_examples,
     )
@@ -479,9 +508,14 @@ def diff(
     mcp: McpOpt = None,
     mcp_timeout: McpTimeoutOpt = 60.0,
     level: Annotated[
-        Level,
-        typer.Option("--level", "-l", help="safe: redundant text; annotations: also lossy text."),
-    ] = Level.safe,
+        Level | None,
+        typer.Option(
+            "--level",
+            "-l",
+            help="safe: redundant text; annotations: also lossy text.",
+            show_default="safe",
+        ),
+    ] = None,
     enable: Annotated[
         list[str] | None,
         typer.Option("--enable", "-e", metavar="RULE", help="Turn a rule on. Repeatable."),
@@ -503,18 +537,16 @@ def diff(
     """Preview per-tool changes as a unified diff; omit unchanged tools."""
     from toolism.pipeline import slim as slim_toolset
     from toolism.report import render_tool_diff
-    from toolism.rules import parse_option_assignment
 
-    options: dict[str, dict[str, str]] = {}
-    for assignment in option or []:
-        rule_key, key, value = parse_option_assignment(assignment)
-        options.setdefault(rule_key, {})[key] = value
+    level, enabled, disabled, options = _rule_settings(
+        read_config(), level, enable, disable, option
+    )
     toolset = _load(source, mcp, mcp_timeout)
     result = slim_toolset(
         toolset,
         level=level.value,
-        enable=_split(enable),
-        disable=_split(disable),
+        enable=enabled,
+        disable=disabled,
         options=options,
         tokenizer="heuristic",
     )
@@ -614,6 +646,9 @@ def check(
     if baseline is None and (pct is not None or absolute is not None):
         raise UsageProblem("--max-increase needs --baseline")
 
+    config = read_config()
+    if tokenizer is None:
+        tokenizer = config.tokenizer
     toolset = _load(source, mcp, mcp_timeout, mcp_url=mcp_url)
     report = measure_toolset(toolset, tokenizer)
 
