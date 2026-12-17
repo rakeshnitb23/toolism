@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import io
 import json
+import math
 import os
 from collections import defaultdict
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
 
@@ -149,7 +151,7 @@ def parse_increase(text: str) -> tuple[float | None, int | None]:
     try:
         if value.endswith("%"):
             pct = float(value[:-1])
-            if pct < 0:
+            if not math.isfinite(pct) or pct < 0:
                 raise ValueError
             return pct, None
         absolute = int(value)
@@ -178,13 +180,15 @@ def _growth_violation(delta: int, base_total: int, budget: Budget) -> str | None
 
     The absolute allowance is a floor for small tool sets, where 10% of 40 tokens is noise.
     """
-    allowances: list[float] = []
+    allowances: list[Decimal | int] = []
     labels: list[str] = []
     if budget.max_increase_pct is not None:
-        allowances.append(base_total * budget.max_increase_pct / 100.0)
+        # Compare the decimal percentage the user specified, not a binary
+        # approximation just below an inclusive whole-token boundary.
+        allowances.append(base_total * Decimal(str(budget.max_increase_pct)) / 100)
         labels.append(f"{budget.max_increase_pct:g}%")
     if budget.max_increase_abs is not None:
-        allowances.append(float(budget.max_increase_abs))
+        allowances.append(budget.max_increase_abs)
         labels.append(f"{budget.max_increase_abs:,} tokens")
     if not allowances or delta <= max(allowances):
         return None

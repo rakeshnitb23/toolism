@@ -45,6 +45,7 @@ All notable changes to this project are documented here. The format follows
   deeper than 200 levels are now rejected at parse time as a `FormatError`,
   so the CLI prints a single input-error line and exits 2, and the Python
   API raises `FormatError`.
+- Token growth at an exact decimal percentage limit now passes. Non-finite limits are rejected.
 
 ## [0.2.0] - 2026-10-31
 

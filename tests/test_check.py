@@ -50,6 +50,19 @@ def test_parse_increase_rejects(text: str) -> None:
         parse_increase(text)
 
 
+def test_decimal_growth_limit_is_inclusive() -> None:
+    base = baseline_from_report(report(3000))
+    limit = Budget(max_increase_pct=2.3)
+    assert run_check(report(3069), base, limit).ok
+    assert not run_check(report(3070), base, limit).ok
+
+
+@pytest.mark.parametrize("value", ["nan%", "inf%", "1e999%"])
+def test_reject_nonfinite_growth(value: str) -> None:
+    with pytest.raises(ValueError, match="invalid increase"):
+        parse_increase(value)
+
+
 def test_pct_budget_boundary_is_inclusive() -> None:
     assert run_check(report(1100, a=700, b=400), BASE, Budget(max_increase_pct=10)).ok
     result = run_check(report(1101, a=701, b=400), BASE, Budget(max_increase_pct=10))
