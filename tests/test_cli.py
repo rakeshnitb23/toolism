@@ -67,6 +67,15 @@ def invoke(runner: CliRunner, *args: Any, **kwargs: Any) -> Any:
 # ------------------------------------------------------------------- general
 
 
+def test_baseline_write_error_is_a_usage_error(
+    runner: CliRunner, bloated: Path, tmp_path: Path
+) -> None:
+    result = invoke(runner, "check", bloated, "--baseline", tmp_path, "--update-baseline")
+    assert result.exit_code == 2
+    assert "error: cannot write baseline" in result.stderr
+    assert not result.stdout
+
+
 def test_version(runner: CliRunner) -> None:
     result = invoke(runner, "--version")
     assert result.exit_code == 0
