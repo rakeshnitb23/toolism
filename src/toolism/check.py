@@ -218,8 +218,13 @@ def run_check(
             "growth budgets were not enforced. Update the baseline."
         )
 
-    names = [tool.name for tool in report.tools]
-    duplicates = sorted({name for name in names if names.count(name) > 1})
+    seen: set[str] = set()
+    repeated: set[str] = set()
+    for tool in report.tools:
+        if tool.name in seen:
+            repeated.add(tool.name)
+        seen.add(tool.name)
+    duplicates = sorted(repeated)
     if duplicates:
         notes.append(
             f"Duplicate tool names are summed per name: {', '.join(duplicates)}. "
