@@ -414,6 +414,15 @@ def slim(
         int,
         typer.Option("--verify-examples", metavar="N", min=1, help="Examples tried per direction."),
     ] = 50,
+    verify_jobs: Annotated[
+        int,
+        typer.Option(
+            "--verify-jobs",
+            metavar="N",
+            min=1,
+            help="Worker processes for --verify (1 runs in-process).",
+        ),
+    ] = 1,
     fail_on_rollback: Annotated[
         bool,
         typer.Option("--fail-on-rollback", help="Exit 1 if verification undid any change."),
@@ -438,6 +447,8 @@ def slim(
     from toolism.report import render_slim_report
     from toolism.rules import parse_option_assignment
 
+    if verify_jobs != 1 and not verify:
+        raise UsageProblem("--verify-jobs needs --verify")
     if fail_on_rollback and not verify:
         raise UsageProblem("--fail-on-rollback needs --verify")
     options: dict[str, dict[str, str]] = {}
@@ -455,6 +466,7 @@ def slim(
         tokenizer=tokenizer,
         verify=verify,
         verify_examples=verify_examples,
+        verify_jobs=verify_jobs,
     )
     _emit(dumps(result.toolset, indent=None if compact else 2), output)
 

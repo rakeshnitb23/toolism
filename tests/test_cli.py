@@ -352,6 +352,7 @@ def test_slim_enable_disable_with_commas(runner: CliRunner, bloated: Path) -> No
             None,
         ),
         (("-e", "SL999"), "error: unknown rule 'SL999'", "hint: run 'toolism rules'"),
+        (("--verify-jobs", "2"), "error: --verify-jobs needs --verify", None),
         (("--fail-on-rollback",), "error: --fail-on-rollback needs --verify", None),
     ],
 )
@@ -1329,3 +1330,31 @@ def test_measure_price_with_mcp_config_is_a_usage_error(runner: CliRunner, tmp_p
     result = invoke(runner, "measure", "--mcp-config", config, "--price", "3")
     assert result.exit_code == 2
     assert "--price can't be combined with --mcp-config" in result.stderr
+
+
+def test_verify_worker_crash(
+    runner: CliRunner, bloated: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from concurrent.futures import ProcessPoolExecutor
+    from concurrent.futures.process import BrokenProcessPool
+
+    pytest.importorskip("hypothesis_jsonschema")
+
+    def broken(*args: Any, **kwargs: Any) -> None:
+        raise BrokenProcessPool("worker exited")
+
+    monkeypatch.setattr(ProcessPoolExecutor, "submit", broken)
+    result = invoke(runner, "slim", bloated, "--verify", "--verify-jobs", "2")
+    assert result.exit_code == 2
+    assert "error: verification worker failed" in result.stderr
+    assert result.stdout == ""
+
+
+def test_parallel_verify_matches_sequential_json(runner: CliRunner, bloated: Path) -> None:
+    pytest.importorskip("hypothesis_jsonschema")
+    args = ("slim", bloated, "--verify", "--report", "json", "--verify-jobs")
+    sequential = invoke(runner, *args, "1")
+    parallel = invoke(runner, *args, "4")
+    assert sequential.exit_code == parallel.exit_code == 0
+    assert parallel.stdout_bytes == sequential.stdout_bytes
+    assert parallel.stderr_bytes == sequential.stderr_bytes

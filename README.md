@@ -242,6 +242,10 @@ Every rule is documented, with its exact conditions, in [docs/rules.md](https://
   tool has a counterexample, toolism finds the rules responsible and reverts only their changes;
   if it can't single them out, the whole tool is restored to its original. In CI, every schema the default rules
   change in the [benchmark corpus](https://github.com/rakeshnitb23/toolism/tree/master/bench/) is checked this way.
+  For large tool sets, use `--verify --verify-jobs 4` to check changed schemas in up to four
+  processes. The default (`1`) avoids process startup costs on small inputs. Reports stay in
+  input order and rollback decisions stay in the parent. In Python scripts, call
+  `slim(..., verify=True, verify_jobs=4)` under `if __name__ == "__main__":` for spawn safety.
 
 OpenAI `strict: true` tools are respected: anything strict mode requires (`required` listing every
 property, `additionalProperties: false`) is left alone.
