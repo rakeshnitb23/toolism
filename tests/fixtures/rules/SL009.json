@@ -52,5 +52,9 @@
   {
     "name": "boolean exclusiveMinimum keeps the URI under a later draft",
     "tool": {"name": "t", "schema": {"$schema": "http://json-schema.org/draft-07/schema#", "type": "number", "minimum": 0, "exclusiveMinimum": true}}
-  }
+  },
+  {"name": "preserve draft semantics for dependentRequired", "tool": {"name": "t", "schema": {"$schema": "http://json-schema.org/draft-07/schema#", "properties": {"value": {"dependentRequired": {"a": ["b"]}}}}}},
+  {"name": "preserve draft semantics for prefixItems", "tool": {"name": "t", "schema": {"$schema": "https://json-schema.org/draft/2019-09/schema", "properties": {"value": {"prefixItems": [false]}}}}},
+  {"name": "preserve draft semantics for if", "tool": {"name": "t", "schema": {"$schema": "http://json-schema.org/draft-06/schema#", "properties": {"value": {"if": {"type": "number"}}}}}},
+  {"name": "preserve draft semantics for unevaluatedProperties", "tool": {"name": "t", "schema": {"$schema": "http://json-schema.org/draft-07/schema#", "properties": {"value": {"unevaluatedProperties": false}}}}}
 ]

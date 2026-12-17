@@ -31,9 +31,30 @@ _REF_NEUTRAL_SIBLINGS = frozenset(
 )
 
 
-def _dialect_invariant(schema: dict[str, Any]) -> bool:
+def _dialect_invariant(schema: dict[str, Any], dialect: Dialect) -> bool:
     """Whether ``schema`` validates identically under its declared dialect and 2020-12."""
+    # A keyword ignored in the declared draft can start rejecting instances
+    # when removing the URI switches the validator to 2020-12.
+    newer: set[str] = set()
+    if dialect < Dialect.DRAFT2020_12:
+        newer.update({"prefixItems", "$dynamicRef", "$dynamicAnchor"})
+    if dialect < Dialect.DRAFT2019_09:
+        newer.update(
+            {
+                "dependentRequired",
+                "dependentSchemas",
+                "unevaluatedItems",
+                "unevaluatedProperties",
+                "minContains",
+                "maxContains",
+                "$anchor",
+            }
+        )
+    if dialect < Dialect.DRAFT7:
+        newer.add("if")
     for _, node in iter_subschemas(schema):
+        if not newer.isdisjoint(node):
+            return False
         if _DIALECT_SENSITIVE & set(node):
             return False
         if isinstance(node.get("items"), list):
@@ -64,6 +85,6 @@ class SchemaUri(ToolRule):
         if not isinstance(schema, dict) or "$schema" not in schema:
             return tool
         dialect = known_dialect(schema)
-        if dialect is None or dialect is Dialect.DRAFT4 or not _dialect_invariant(schema):
+        if dialect is None or dialect is Dialect.DRAFT4 or not _dialect_invariant(schema, dialect):
             return tool
         return tool.replace(input_schema={k: v for k, v in schema.items() if k != "$schema"})
