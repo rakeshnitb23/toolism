@@ -341,3 +341,13 @@ def test_measure_price_note_keeps_sub_cent_precision() -> None:
     report = TokenReport("heuristic", True, 700, 1, (ToolCount("search", 700),))
     rendered = render_token_report(report, price=0.075)
     assert "At $0.075 per million input tokens: $0.052 per 1,000 requests" in rendered
+
+
+def test_table_names_are_literal_text() -> None:
+    name = "[red]lookup[/red]"
+    tools = parse(
+        [{"name": name, "inputSchema": {"title": "Lookup", "type": "object", "minProperties": 0}}]
+    )
+    assert name in render_token_report(measure(tools, H), "table", width=120)
+    assert name in render_sources_report(measure_sources([(name, tools)], H), "table", width=120)
+    assert name in render_slim_report(slim(tools, tokenizer=H).report, "table", width=120)

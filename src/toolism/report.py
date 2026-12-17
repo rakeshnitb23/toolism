@@ -168,7 +168,7 @@ def render_token_report(
     table.add_column("Tokens", justify="right")
     table.add_column("% of total", justify="right")
     for t in shown:
-        table.add_row(t.name, _n(t.tokens), f"{_pct(t.tokens, report.total):.1f}%")
+        table.add_row(Text(t.name), _n(t.tokens), f"{_pct(t.tokens, report.total):.1f}%")
     return _console_render([table, Text(summary), *map(Text, notes)], width, color)
 
 
@@ -231,7 +231,7 @@ def render_sources_report(
     table.add_column("% of total", justify="right")
     for s in ranked:
         table.add_row(
-            s.name, str(s.tool_count), _n(s.tokens), f"{_pct(s.tokens, report.total):.1f}%"
+            Text(s.name), str(s.tool_count), _n(s.tokens), f"{_pct(s.tokens, report.total):.1f}%"
         )
     table.add_section()
     table.add_row(*total_cells)
@@ -377,7 +377,7 @@ def render_slim_report(
         ):
             tool_table.add_column(column, justify=justify)  # type: ignore[arg-type]
         for t in shown:
-            tool_table.add_row(t.name, _n(t.before), _n(t.after), _signed(t.saved))
+            tool_table.add_row(Text(t.name), _n(t.before), _n(t.after), _signed(t.saved))
         renderables.append(tool_table)
     if len(changed) > TOP_N:
         notes.insert(0, f"… {len(changed) - TOP_N} more changed tools")
