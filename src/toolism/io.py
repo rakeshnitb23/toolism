@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -21,12 +22,19 @@ def _reject_constant(name: str) -> Any:
     raise FormatError(f"invalid JSON value {name!r} (NaN and Infinity are not JSON)")
 
 
+def _finite_float(literal: str) -> float:
+    value = float(literal)
+    if not math.isfinite(value):
+        raise FormatError("JSON number exceeds the finite floating-point range")
+    return value
+
+
 def loads(text: str) -> ToolSet:
     """Parse a JSON string into a :class:`ToolSet`."""
     if text.startswith("\ufeff"):  # Windows editors and PowerShell save UTF-8 BOMs
         text = text[1:]
     try:
-        document = json.loads(text, parse_constant=_reject_constant)
+        document = json.loads(text, parse_constant=_reject_constant, parse_float=_finite_float)
     except json.JSONDecodeError as exc:
         raise FormatError(
             f"invalid JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}"

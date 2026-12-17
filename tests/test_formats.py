@@ -342,3 +342,14 @@ def test_dump_targets(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Non
     assert buf.getvalue() == '[{"name":"a","input_schema":{}}]\n'
     dump(ts, "-", indent=None)
     assert capsys.readouterr().out == '[{"name":"a","input_schema":{}}]\n'
+
+
+@pytest.mark.parametrize("literal", ["1e999", "-1e999"])
+def test_loads_rejects_overflow_before_serializing_infinity(literal: str) -> None:
+    with pytest.raises(FormatError, match="number"):
+        loads('[{"name":"x","inputSchema":{"maximum":' + literal + "}}]")
+
+
+def test_loads_preserves_finite_exponents() -> None:
+    tools = loads('[{"name":"x","inputSchema":{"maximum":1.25e50}}]')
+    assert tools.tools[0].input_schema["maximum"] == 1.25e50
