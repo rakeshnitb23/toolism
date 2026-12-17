@@ -195,3 +195,9 @@ def test_render_check_formats() -> None:
     assert render_check(passed, "markdown").startswith("### ✅ toolism — tool token budget passed")
     assert "Changed tools" not in render_check(passed, "table")
     assert "\x1b[" in render_check(passed, "table", color=True)
+
+
+def test_delta_table_preserves_bracketed_names() -> None:
+    name = "[red]lookup[/red]"
+    result = run_check(report(1, **{name: 1}), BASE, Budget())
+    assert name in render_check(result, "table", width=120)

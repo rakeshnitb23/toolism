@@ -330,7 +330,7 @@ def render_check(
         for column in ("Baseline", "Now", "Change"):
             table.add_column(column, justify="right")
         for d in shown:
-            table.add_row(d.name, _fmt(d.before), _fmt(d.after), _change(d.change))
+            table.add_row(Text(d.name), _fmt(d.before), _fmt(d.after), _change(d.change))
         renderables.append(table)
     renderables += [Text(note) for note in result.notes]
     buffer = io.StringIO()
