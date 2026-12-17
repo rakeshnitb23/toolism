@@ -40,6 +40,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Baseline files reject invalid versions, boolean token counts and negative counts.
 - Deeply nested schemas (about 3,000 levels) no longer crash `measure`, `slim`,
   `diff`, and `check` with an internal `RecursionError`. Tool items nested
   deeper than 200 levels are now rejected at parse time as a `FormatError`,
