@@ -140,6 +140,23 @@ def test_save_and_load_round_trip(tmp_path: Path) -> None:
     assert loaded.total == 1000
 
 
+def test_duplicate_detection_does_not_rescan_every_name() -> None:
+    class Name(str):
+        comparisons = 0
+        __hash__ = str.__hash__
+
+        def __eq__(self, other: object) -> bool:
+            Name.comparisons += 1
+            return super().__eq__(other)
+
+    names = [Name(str(i)) for i in range(200)] + [Name("9"), Name("1"), Name("9")]
+    entries = tuple(ToolCount(n, 1) for n in names)
+    current = TokenReport("heuristic", True, len(entries), len(entries), entries)
+    result = run_check(current, None, Budget())
+    assert "1, 9." in result.notes[0]
+    assert Name.comparisons < 10 * len(names)
+
+
 def test_duplicate_tool_names_are_summed() -> None:
     dup = TokenReport(
         tokenizer="heuristic",

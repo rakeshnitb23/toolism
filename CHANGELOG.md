@@ -31,6 +31,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Duplicate-name detection in token budget checks uses a single counting pass.
 - Batch persistent Anthropic count-cache writes during `measure` and `slim`, with periodic
   checkpoints and a final flush, while preserving immediate writes for standalone tokenizer
   calls. A crash can lose recent updates since the last checkpoint; published snapshots remain
