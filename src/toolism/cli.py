@@ -199,9 +199,22 @@ McpOpt = Annotated[
         show_default=False,
     ),
 ]
+
+
+def _positive_timeout(value: float) -> float:
+    if not math.isfinite(value) or value <= 0:
+        raise typer.BadParameter("expected a finite number greater than zero")
+    return value
+
+
 McpTimeoutOpt = Annotated[
     float,
-    typer.Option("--mcp-timeout", metavar="SECONDS", help="Give up on the MCP server after this."),
+    typer.Option(
+        "--mcp-timeout",
+        callback=_positive_timeout,
+        metavar="SECONDS",
+        help="Give up on the MCP server after this.",
+    ),
 ]
 McpUrlOpt = Annotated[
     str | None,
