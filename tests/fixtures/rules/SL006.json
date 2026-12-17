@@ -28,5 +28,6 @@
       "id": {"type": "string", "description": "Unique ID"},
       "x": {"type": "string", "description": "The value."}
     }}}
-  }
+  },
+  {"name": "keep a currency or localized instruction after a repeated name", "tool": {"name": "t", "schema": {"properties": {"amount": {"description": "Amount €"}, "limit": {"description": "Limit（含税）"}}}}}
 ]

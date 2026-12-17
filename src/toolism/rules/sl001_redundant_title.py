@@ -36,15 +36,17 @@ class RedundantTitle(SchemaRule):
 
     def transform(self, node: dict[str, Any], path: SchemaPath, ctx: RuleContext) -> Any:
         title = node.get("title")
-        if not isinstance(title, str):
+        if not isinstance(title, str) or not title.isascii():
             return node
         normalized = norm(title)
         if not path:
+            if not ctx.tool.name.isascii():
+                return node
             tool = norm(ctx.tool.name)
             redundant = any(normalized == tool + suffix for suffix in _ROOT_SUFFIXES)
         else:
             owner = property_name(path) or defs_name(path)
-            redundant = owner is not None and normalized == norm(owner)
+            redundant = owner is not None and owner.isascii() and normalized == norm(owner)
         if redundant:
             del node["title"]
         return node
