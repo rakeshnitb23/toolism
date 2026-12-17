@@ -188,7 +188,7 @@ toolism measure SOURCE [--tokenizer T] [--format table|json|markdown] [--output 
                         [--price USD_PER_MTOK]
 toolism measure --mcp-config FILE [--mcp-timeout SECONDS] [--tokenizer T] [--format ...] [--output FILE]
 toolism slim    SOURCE [--output FILE] [--level safe|annotations] [--enable ID]... [--disable ID]...
-                        [--option ID.key=value]... [--verify [--verify-examples N] [--fail-on-rollback]]
+                        [--option ID.key=value]... [--verify [--verify-examples N] [--verify-jobs N] [--fail-on-rollback]]
                         [--tokenizer T] [--report table|json|markdown] [--report-file FILE]
                         [--quiet] [--compact]
 toolism check   SOURCE --baseline FILE [--max-increase 10%|500] [--max-total N] [--max-tool N]

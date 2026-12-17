@@ -429,3 +429,25 @@ def test_verification_does_not_change_the_output_or_the_input() -> None:
     assert ts.tools[0].input_schema == pristine
     assert verified.report.after == plain.report.after
     assert verified.report.verification[0].method == "sampled"
+
+
+@pytest.mark.skipif(not verify_available(), reason="verify extra not installed")
+def test_parallel_verification_preserves_order_and_isolated_rollbacks() -> None:
+    from toolism.rules import get_rule
+
+    ts = toolset(
+        PYDANTIC_TOOL,
+        {"name": "noop", "inputSchema": {"type": "object"}},
+        dict(PYDANTIC_TOOL, name="another"),
+    )
+    rules = [get_rule("SL001"), DropsRequired]
+    sequential = slim(ts, rules=rules, tokenizer=H, verify=True)
+    parallel = slim(ts, rules=rules, tokenizer=H, verify=True, verify_jobs=2)
+    assert [r.tool for r in parallel.report.rollbacks] == ["search_events", "another"]
+    assert parallel.report == sequential.report
+    assert parallel.toolset.tools == sequential.toolset.tools
+
+
+def test_invalid_verify_jobs() -> None:
+    with pytest.raises(RuleError, match="verify_jobs"):
+        slim(toolset(PYDANTIC_TOOL), tokenizer=H, verify_jobs=0)

@@ -288,6 +288,53 @@ def _isolate(
     return kept, tuple(reverted)
 
 
+def _verify_changes(
+    original: Sequence[ToolDef], current: Sequence[ToolDef], examples: int, jobs: int
+) -> list[tuple[int, VerificationResult]]:
+    changed = [
+        (i, before, after)
+        for i, (before, after) in enumerate(zip(original, current, strict=True))
+        if not before.opaque and after.fingerprint() != before.fingerprint()
+    ]
+    if jobs == 1 or not changed:
+        return [
+            (
+                i,
+                check_equivalence(
+                    before.input_schema, after.input_schema, tool=before.name, max_examples=examples
+                ),
+            )
+            for i, before, after in changed
+        ]
+
+    from concurrent.futures import ProcessPoolExecutor
+    from concurrent.futures.process import BrokenProcessPool
+    from multiprocessing import get_context
+
+    # Send only schemas and scalar options. Collect in input order before isolating
+    # any rules in the parent, regardless of which worker finished first.
+    try:
+        with ProcessPoolExecutor(
+            max_workers=min(jobs, len(changed)), mp_context=get_context("spawn")
+        ) as pool:
+            pending = [
+                (
+                    i,
+                    pool.submit(
+                        check_equivalence,
+                        before.input_schema,
+                        after.input_schema,
+                        tool=before.name,
+                        max_examples=examples,
+                    ),
+                )
+                for i, before, after in changed
+            ]
+            return [(i, future.result()) for i, future in pending]
+    except (BrokenProcessPool, OSError, ValueError) as exc:
+        raise ToolismError(f"verification worker failed: {exc}") from exc
+
+
 def slim(
     toolset: ToolSet,
     *,
@@ -299,6 +346,7 @@ def slim(
     tokenizer: str | Tokenizer | None = None,
     verify: bool = False,
     verify_examples: int = 50,
+    verify_jobs: int = 1,
     max_passes: int = 3,
 ) -> SlimResult:
     """Slim every tool in ``toolset`` and report what was saved.
@@ -309,6 +357,8 @@ def slim(
     """
     if max_passes < 1:
         raise RuleError("max_passes must be at least 1")
+    if verify_jobs < 1:
+        raise RuleError("verify_jobs must be at least 1")
     if verify and not verify_available():
         raise MissingExtraError("Equivalence verification", "verify")
     ceiling = Safety.parse(level)
@@ -337,15 +387,8 @@ def slim(
     results: list[VerificationResult] = []
     rollbacks: list[Rollback] = []
     if verify:
-        for index, (before, after) in enumerate(zip(original, current, strict=True)):
-            if before.opaque or after.fingerprint() == before.fingerprint():
-                continue
-            result = check_equivalence(
-                before.input_schema,
-                after.input_schema,
-                tool=before.name,
-                max_examples=verify_examples,
-            )
+        for index, result in _verify_changes(original, current, verify_examples, verify_jobs):
+            before = original[index]
             results.append(result)
             if result.verdict is not Verdict.COUNTEREXAMPLE:
                 continue
