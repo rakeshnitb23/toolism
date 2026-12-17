@@ -45,6 +45,7 @@ All notable changes to this project are documented here. The format follows
   deeper than 200 levels are now rejected at parse time as a `FormatError`,
   so the CLI prints a single input-error line and exits 2, and the Python
   API raises `FormatError`.
+- SL001 and SL006 retain non-ASCII names and annotations during redundancy checks.
 
 ## [0.2.0] - 2026-10-31
 

@@ -26,6 +26,9 @@ class EchoDescription(SchemaRule):
         description = node.get("description")
         if name is None or not isinstance(description, str):
             return node
+        # The ASCII word splitter would erase translated guidance and units.
+        if not name.isascii() or not description.isascii():
+            return node
         words = content_words(description)
         if words and words == content_words(name):
             del node["description"]

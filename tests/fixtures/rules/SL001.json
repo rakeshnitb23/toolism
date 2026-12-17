@@ -53,5 +53,6 @@
     "name": "root title equal to tool name with Input suffix",
     "tool": {"name": "readFile", "schema": {"type": "object", "title": "ReadFileInput"}},
     "expected_schema": {"type": "object"}
-  }
+  },
+  {"name": "keep translated units and distinct non-Latin titles", "tool": {"name": "t", "schema": {"properties": {"价格": {"title": "金额（元）"}, "amount": {"title": "Amount (€)"}}}}}
 ]
