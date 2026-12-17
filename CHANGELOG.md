@@ -40,6 +40,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- SL005 preserves spacing in quoted examples, inline code and fenced blocks.
 - Deeply nested schemas (about 3,000 levels) no longer crash `measure`, `slim`,
   `diff`, and `check` with an internal `RecursionError`. Tool items nested
   deeper than 200 levels are now rejected at parse time as a `FormatError`,

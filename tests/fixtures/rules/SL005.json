@@ -81,5 +81,9 @@
         }
       }
     }
-  }
+  },
+  {"name": "retain spaces in a quoted delimiter", "tool": {"name": "t", "description": "Use \"  \" as the separator."}},
+  {"name": "retain spaces in inline code", "tool": {"name": "t", "description": "Match `a   b` exactly."}},
+  {"name": "retain spaces in a fenced example", "tool": {"name": "t", "description": "Example:\n```\na    b\n\n\nend\n```"}},
+  {"name": "retain spaces in a single quoted value", "tool": {"name": "t", "description": "Use 'a  b' as input."}}
 ]
