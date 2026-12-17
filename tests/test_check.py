@@ -129,6 +129,38 @@ def test_tokenizer_mismatch() -> None:
 # ------------------------------------------------------------------ baselines
 
 
+def test_failed_baseline_publish_keeps_previous_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "baseline.json"
+    original = save_baseline(path, report(10, a=10))
+
+    def fail(*args: object, **kwargs: object) -> None:
+        raise OSError("replacement failed")
+
+    monkeypatch.setattr(Path, "replace", fail)
+    with pytest.raises(BaselineError, match="replacement failed"):
+        save_baseline(path, report(20, a=20))
+    assert load_baseline(path) == original
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_baseline_replacement_follows_symlinks_and_preserves_mode(tmp_path: Path) -> None:
+    import os
+
+    if os.name == "nt":
+        pytest.skip("POSIX modes and symlinks")
+    target = tmp_path / "saved.json"
+    save_baseline(target, report(10, a=10))
+    target.chmod(0o640)
+    link = tmp_path / "current.json"
+    link.symlink_to(target.name)
+    updated = save_baseline(link, report(20, a=20))
+    assert load_baseline(target) == updated
+    assert link.is_symlink()
+    assert target.stat().st_mode & 0o777 == 0o640
+
+
 def test_save_and_load_round_trip(tmp_path: Path) -> None:
     path = tmp_path / ".toolism" / "baseline.json"
     saved = save_baseline(path, report(1000, b=400, a=600))
