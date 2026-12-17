@@ -120,7 +120,11 @@ def load_baseline(path: str | os.PathLike[str]) -> Baseline:
         ) from None
     except (OSError, ValueError) as exc:
         raise BaselineError(f"cannot read baseline {source}: {exc}") from exc
-    if not isinstance(data, dict) or data.get("toolism_baseline") != BASELINE_VERSION:
+    if (
+        not isinstance(data, dict)
+        or type(data.get("toolism_baseline")) is not int
+        or data["toolism_baseline"] != BASELINE_VERSION
+    ):
         raise BaselineError(
             f"{source} is not a toolism baseline (version {BASELINE_VERSION})",
             hint="regenerate it with --update-baseline",
@@ -130,8 +134,9 @@ def load_baseline(path: str | os.PathLike[str]) -> Baseline:
     tokenizer = data.get("tokenizer")
     if (
         not isinstance(tools, dict)
-        or not all(isinstance(k, str) and isinstance(v, int) for k, v in tools.items())
-        or not isinstance(total, int)
+        or not all(type(v) is int and v >= 0 for v in tools.values())
+        or type(total) is not int
+        or total < 0
         or not isinstance(tokenizer, str)
     ):
         raise BaselineError(f"{source} is malformed", hint="regenerate it with --update-baseline")

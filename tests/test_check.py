@@ -173,6 +173,29 @@ def test_load_baseline_errors(tmp_path: Path, content: str | None, message: str)
         load_baseline(path)
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("toolism_baseline", True),
+        ("toolism_baseline", 1.0),
+        ("total_tokens", False),
+        ("total_tokens", -1),
+        ("tools", {"a": True}),
+        ("tools", {"a": -1}),
+    ],
+)
+def test_baseline_rejects_invalid_counts_and_version(
+    tmp_path: Path, field: str, value: object
+) -> None:
+    path = tmp_path / "baseline.json"
+    save_baseline(path, report(0, a=0))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data[field] = value
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(BaselineError):
+        load_baseline(path)
+
+
 # ------------------------------------------------------------------ rendering
 
 
