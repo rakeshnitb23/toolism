@@ -1329,3 +1329,25 @@ def test_measure_price_with_mcp_config_is_a_usage_error(runner: CliRunner, tmp_p
     result = invoke(runner, "measure", "--mcp-config", config, "--price", "3")
     assert result.exit_code == 2
     assert "--price can't be combined with --mcp-config" in result.stderr
+
+
+@pytest.mark.parametrize("command", ["check", "measure", "slim", "diff"])
+@pytest.mark.parametrize("value", ["nan", "inf", "0", "-0.5"])
+def test_mcp_timeout_must_be_positive_and_finite(
+    runner: CliRunner, command: str, value: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unexpected(*args: Any, **kwargs: Any) -> None:
+        raise AssertionError("invalid timeout reached the loader")
+
+    monkeypatch.setattr(cli, "_load", unexpected)
+    result = invoke(
+        runner,
+        command,
+        "--mcp",
+        "test-server",
+        "--mcp-timeout",
+        value,
+        *(["--max-total", "1"] if command == "check" else []),
+    )
+    assert result.exit_code == 2
+    assert "--mcp-timeout" in result.stderr
