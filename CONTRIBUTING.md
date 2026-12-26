@@ -70,7 +70,7 @@ uv run toolism --version
 
 ## Checks
 
-CI runs exactly these. Run them before you open a pull request:
+CI runs exactly these checks. Run them before opening a pull request:
 
 ```bash
 uv run ruff format . && uv run ruff check .    # format and lint
@@ -87,6 +87,33 @@ tests are skipped. Set `TIKTOKEN_CACHE_DIR` to reuse a downloaded copy.
 The layering test (`tests/test_layering.py`) enforces the architecture: lower layers never import
 higher ones, and rules never import the pipeline. If it fails, the import is in the wrong place.
 See [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md).
+
+### Optional pre-commit hooks
+
+You can optionally use [pre-commit](https://pre-commit.com/) to run formatting, linting and spelling checks automatically before each commit.
+
+Install pre-commit:
+
+```bash
+uv tool install pre-commit
+pre-commit install
+```
+
+Run all hooks manually:
+
+```bash
+pre-commit run --all-files
+```
+
+The hooks run:
+
+- `ruff-format` — formats Python code.
+- `ruff` — checks Python linting issues.
+- `typos` — checks spelling mistakes.
+- `check-yaml` — checks YAML files for syntax errors.
+- `end-of-file-fixer` — ensures files end with a newline.
+
+Pre-commit is optional. You can continue running the existing checks directly without installing it.
 
 ## Adding a rule in 3 steps
 
