@@ -39,6 +39,11 @@ class OutputFormat(str, Enum):
     markdown = "markdown"
 
 
+class DiffFormat(str, Enum):
+    text = "text"
+    json = "json"
+
+
 class Level(str, Enum):
     safe = "safe"
     annotations = "annotations"
@@ -494,15 +499,19 @@ def diff(
         list[str] | None,
         typer.Option("--option", metavar="RULE.KEY=VALUE", help="Set a rule option. Repeatable."),
     ] = None,
+    fmt: Annotated[
+        DiffFormat,
+        typer.Option("--format", "-f", help="Diff format (text or json)."),
+    ] = DiffFormat.text,
     output: OutputOpt = None,
     exit_code: Annotated[
         bool,
         typer.Option("--exit-code", help="Exit 1 if any tool would change, 0 otherwise."),
     ] = False,
 ) -> None:
-    """Preview per-tool changes as a unified diff; omit unchanged tools."""
+    """Preview per-tool changes as a unified diff or JSON report."""
     from toolism.pipeline import slim as slim_toolset
-    from toolism.report import render_tool_diff
+    from toolism.report import render_diff_report, render_tool_diff
     from toolism.rules import parse_option_assignment
 
     options: dict[str, dict[str, str]] = {}
@@ -518,6 +527,13 @@ def diff(
         options=options,
         tokenizer="heuristic",
     )
+    if fmt is DiffFormat.json:
+        rendered = render_diff_report(toolset, result.toolset, result.report, "json")
+        _emit(rendered, output)
+        if exit_code and any(t.rules for t in result.report.tools):
+            raise typer.Exit(EXIT_FAILED)
+        return
+
     _, color = _style(sys.stdout) if output is None else (DEFAULT_WIDTH, False)
     rendered = render_tool_diff(toolset, result.toolset, color=color)
     _emit(rendered, output, color=color)

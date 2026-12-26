@@ -12,6 +12,8 @@ from toolism.models import ToolDef
 from toolism.pipeline import Rollback, slim
 from toolism.report import (
     REPORT_VERSION,
+    diff_report_to_dict,
+    render_diff_report,
     render_slim_report,
     render_sources_report,
     render_token_report,
@@ -341,3 +343,29 @@ def test_measure_price_note_keeps_sub_cent_precision() -> None:
     report = TokenReport("heuristic", True, 700, 1, (ToolCount("search", 700),))
     rendered = render_token_report(report, price=0.075)
     assert "At $0.075 per million input tokens: $0.052 per 1,000 requests" in rendered
+
+
+def test_diff_report_dict_and_json() -> None:
+    result = slim(TOOLS, tokenizer=H)
+    data = diff_report_to_dict(TOOLS, result.toolset, result.report)
+    assert data["toolism_report"] == REPORT_VERSION
+    assert data["kind"] == "diff"
+    assert data["tool_count"] == 2
+    assert data["changed_count"] == 1
+    assert data["before_tokens"] == result.report.before
+    assert data["after_tokens"] == result.report.after
+    assert data["saved_tokens"] == result.report.saved
+
+    search, ping = data["tools"]
+    assert search["name"] == "search"
+    assert search["changed"] is True
+    assert "SL001" in search["rules"]
+    assert search["before_tokens"] > search["after_tokens"]
+    assert search["before"]["input_schema"]["title"] == "searchArguments"
+    assert "title" not in search["after"]["input_schema"]
+
+    assert ping["name"] == "ping"
+    assert ping["changed"] is False
+    assert ping["rules"] == []
+    assert ping["before_tokens"] == ping["after_tokens"]
+    assert json.loads(render_diff_report(TOOLS, result.toolset, result.report, "json")) == data
