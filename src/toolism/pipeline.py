@@ -47,11 +47,12 @@ class RuleStat:
 
 @dataclass(frozen=True)
 class ToolStat:
-    """Token counts for one tool before and after slimming."""
+    """Token counts and firing rules for one tool before and after slimming."""
 
     name: str
     before: int
     after: int
+    rules: tuple[str, ...] = ()
 
     @property
     def saved(self) -> int:
@@ -413,8 +414,13 @@ def slim(
     )
     with _batch_counts(reporting):
         tool_stats = tuple(
-            ToolStat(before.name, reporting.count_tool(before), reporting.count_tool(after))
-            for before, after in zip(original, current, strict=True)
+            ToolStat(
+                before.name,
+                reporting.count_tool(before),
+                reporting.count_tool(after),
+                rules=tuple(touched.get(index, ())),
+            )
+            for index, (before, after) in enumerate(zip(original, current, strict=True))
             if not before.opaque
         )
         function_before = [t for t in original if not t.opaque]

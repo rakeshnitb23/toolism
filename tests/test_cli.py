@@ -783,6 +783,56 @@ def test_diff_exit_code_exits_zero_when_no_changes(runner: CliRunner) -> None:
     assert result.stderr == "No changes.\n"
 
 
+def test_diff_json_format_reports_changed_and_unchanged_tools(runner: CliRunner) -> None:
+    document = {
+        "tools": [
+            {
+                "name": "search",
+                "description": "Search items.",
+                "inputSchema": {"title": "searchArguments", "type": "object"},
+            },
+            {"name": "ping", "inputSchema": {"type": "object"}},
+        ]
+    }
+    result = invoke(runner, "diff", "-", "-f", "json", input=json.dumps(document))
+    assert result.exit_code == 0, result.output
+    assert result.stderr == ""
+    data = json.loads(result.stdout)
+    assert data["toolism_report"] == 1
+    assert data["kind"] == "diff"
+    assert data["tool_count"] == 2
+    assert data["changed_count"] == 1
+    assert data["saved_tokens"] > 0
+
+    search, ping = data["tools"]
+    assert search["name"] == "search"
+    assert search["changed"] is True
+    assert "SL001" in search["rules"]
+    assert search["before"]["description"] == "Search items."
+    assert search["before"]["input_schema"]["title"] == "searchArguments"
+    assert "title" not in search["after"]["input_schema"]
+    assert search["before_tokens"] > search["after_tokens"]
+
+    assert ping["name"] == "ping"
+    assert ping["changed"] is False
+    assert ping["rules"] == []
+    assert ping["before_tokens"] == ping["after_tokens"]
+
+
+def test_diff_json_format_exit_code_and_unchanged(runner: CliRunner) -> None:
+    unchanged = [{"name": "ping", "inputSchema": {"type": "object"}}]
+    res_ok = invoke(runner, "diff", "-", "--format", "json", "--exit-code", input=json.dumps(unchanged))
+    assert res_ok.exit_code == 0
+    assert res_ok.stderr == ""
+    assert json.loads(res_ok.stdout)["changed_count"] == 0
+
+    changed = [{"name": "search", "inputSchema": {"title": "searchArguments", "type": "object"}}]
+    res_fail = invoke(runner, "diff", "-", "-f", "json", "--exit-code", input=json.dumps(changed))
+    assert res_fail.exit_code == 1
+    assert res_fail.stderr == ""
+    assert json.loads(res_fail.stdout)["changed_count"] == 1
+
+
 @pytest.mark.parametrize(
     ("args", "changes"),
     [

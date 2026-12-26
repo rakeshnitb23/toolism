@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `toolism diff --format json` (and `-f json`): emits a versioned `toolism_report: 1`
+  document with `"kind": "diff"`, including per-tool before/after descriptions, schemas,
+  firing rules, and token counts (#205).
 - Streamable-HTTP MCP loading with `--mcp-url URL` on `measure`, `slim` and `check`,
   plus `load_mcp_http` and its async variant. Includes bounded pagination, the shared
   MCP timeout and connection-error hints; live and file inputs are mutually exclusive.

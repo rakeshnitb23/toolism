@@ -23,7 +23,10 @@ from toolism.verify import Verdict
 
 __all__ = [
     "REPORT_VERSION",
+    "DiffFormat",
     "Format",
+    "diff_report_to_dict",
+    "render_diff_report",
     "render_rules",
     "render_slim_report",
     "render_sources_report",
@@ -38,6 +41,7 @@ __all__ = [
 REPORT_VERSION = 1
 TOP_N = 25
 Format = Literal["table", "json", "markdown"]
+DiffFormat = Literal["text", "json"]
 
 
 def _n(value: int) -> str:
@@ -433,6 +437,73 @@ def render_tool_diff(before: ToolSet, after: ToolSet, *, color: bool = False) ->
     if color:
         return "".join(_color_diff_line(line) for line in parts)
     return "".join(parts)
+
+
+def diff_report_to_dict(
+    before: ToolSet, after: ToolSet, report: SlimReport
+) -> dict[str, Any]:
+    """Build a versioned ``diff`` report dictionary pairing before/after tools."""
+    remaining: defaultdict[str, deque[ToolDef]] = defaultdict(deque)
+    for tool in after.function_tools():
+        remaining[tool.name].append(tool)
+
+    tools_out: list[dict[str, Any]] = []
+    changed_count = 0
+    for orig, stat in zip(before.function_tools(), report.tools, strict=True):
+        rewritten = remaining[orig.name].popleft()
+        changed = orig.fingerprint() != rewritten.fingerprint()
+        if changed:
+            changed_count += 1
+        tools_out.append(
+            {
+                "name": orig.name,
+                "changed": changed,
+                "rules": list(stat.rules),
+                "before_tokens": stat.before,
+                "after_tokens": stat.after,
+                "before": {
+                    "description": orig.description,
+                    "input_schema": orig.input_schema,
+                },
+                "after": {
+                    "description": rewritten.description,
+                    "input_schema": rewritten.input_schema,
+                },
+            }
+        )
+
+    return {
+        "toolism_report": REPORT_VERSION,
+        "kind": "diff",
+        "tokenizer": report.tokenizer,
+        "approximate": report.approximate,
+        "level": report.level,
+        "tool_count": report.tool_count,
+        "changed_count": changed_count,
+        "before_tokens": report.before,
+        "after_tokens": report.after,
+        "saved_tokens": report.saved,
+        "tools": tools_out,
+        "uncounted": list(report.uncounted),
+        "warnings": list(report.warnings),
+    }
+
+
+def render_diff_report(
+    before: ToolSet,
+    after: ToolSet,
+    report: SlimReport,
+    fmt: DiffFormat = "text",
+    *,
+    color: bool = False,
+) -> str:
+    """Render a diff preview as unified text or versioned JSON."""
+    if fmt == "json":
+        return (
+            json.dumps(diff_report_to_dict(before, after, report), indent=2, ensure_ascii=False)
+            + "\n"
+        )
+    return render_tool_diff(before, after, color=color)
 
 
 # --------------------------------------------------------------------- rules

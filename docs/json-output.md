@@ -12,7 +12,7 @@ scripts and dashboards. The reports are versioned: every one carries
 - A removal or rename means a version bump, so a consumer written against
   version 1 keeps parsing.
 - `kind` tells you which top-level shape to expect: `measure`,
-  `measure_sources`, `slim`, or `check`.
+  `measure_sources`, `slim`, `diff`, or `check`.
 
 Token counts are integers everywhere. Averages and percentages are
 floats, rounded to 2 decimals. Optional cost estimates are unrounded floats. Percentages in `measure` are per-tool shares
@@ -296,3 +296,25 @@ listed, and exit code `1`:
   "notes": []
 }
 ```
+
+## `diff`
+
+Command (`--format text` is the default; `-f json` emits the structured preview):
+
+```sh
+toolism diff examples/mcp_tools.json -f json
+```
+
+Top-level fields:
+
+| Field | Meaning |
+| --- | --- |
+| `toolism_report` | Format version, currently `1`. |
+| `kind` | Always `"diff"` here. |
+| `tokenizer`, `approximate`, `level` | Tokenizer, estimate flag, and slimming level used for the preview. |
+| `tool_count` | Number of function tools evaluated. |
+| `changed_count` | Number of tools whose description or input schema changed. |
+| `before_tokens` / `after_tokens` / `saved_tokens` | Total tokens before, after, and saved. |
+| `tools` | One entry per function tool: `name`, `changed`, `rules` (rule IDs that fired on that tool), `before_tokens`, `after_tokens`, `before` (`description`, `input_schema`), and `after` (`description`, `input_schema`). |
+| `uncounted` | Provider built-ins that were not counted, by name. |
+| `warnings` | Non-fatal warnings from loading or slimming. |
