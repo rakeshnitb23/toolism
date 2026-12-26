@@ -27,11 +27,13 @@ too.
 ## Demo
 
 <p align="center">
-  <a href="https://github.com/rakeshnitb23/toolism/blob/master/.github/assets/toolism-demo.mp4">
-    <img src="https://raw.githubusercontent.com/rakeshnitb23/toolism/master/.github/assets/toolism-demo-poster.jpg" alt="toolism demo video: measure and safely cut the token cost of LLM tool and MCP schemas (click to play)" width="640">
-  </a>
+  <video src="https://github.com/rakeshnitb23/toolism/raw/master/.github/assets/toolism-demo.mp4" poster="https://raw.githubusercontent.com/rakeshnitb23/toolism/master/.github/assets/toolism-demo-poster.jpg" width="640" controls muted playsinline>
+    <a href="https://github.com/rakeshnitb23/toolism/raw/master/.github/assets/toolism-demo.mp4">
+      <img src="https://raw.githubusercontent.com/rakeshnitb23/toolism/master/.github/assets/toolism-demo-poster.jpg" alt="toolism demo video: measure and safely cut the token cost of LLM tool and MCP schemas (click to open)" width="640">
+    </a>
+  </video>
   <br>
-  <sub>48-second walkthrough, with sound. Click to play.</sub>
+  <sub>48-second walkthrough, with sound. Press play (unmute for audio), or <a href="https://github.com/rakeshnitb23/toolism/raw/master/.github/assets/toolism-demo.mp4">open the video directly</a>.</sub>
 </p>
 
 ## Install
