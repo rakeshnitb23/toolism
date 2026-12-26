@@ -157,4 +157,3 @@ to toolism in this release.
 [Unreleased]: https://github.com/rakeshnitb23/toolism/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/rakeshnitb23/toolism/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/rakeshnitb23/toolism/releases/tag/v0.1.0
-
